@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         U校园AI自动刷时长工具
-// @version      5.2.15
+// @version      5.2.16
 // @description  新视野大学英语自动识别目录、自动翻页、分配课时,高效刷课工具
 // @author       uxudjs
 // @match        https://ucontent.unipus.cn/*
@@ -19,6 +19,7 @@
 (function () {
   "use strict";
 
+  const SCRIPT_VERSION = "5.2.16";
   const IS_IFRAME = window.self !== window.top;
   const IS_IPUB = location.hostname.includes("ipub.unipus.cn");
   const IS_UCONTENT = location.hostname.includes("ucontent.unipus.cn");
@@ -1172,7 +1173,7 @@
     log.scrollTop = log.scrollHeight;
   }
 
-  // 反馈弹窗：下载页面源代码 + 提交 Issue
+  // 回報視窗與 GitHub Issue 入口
   function showFeedbackPopup(title) {
     // 防重复：移除已有弹窗
     var existing = document.getElementById("unipus-feedback-overlay");
@@ -1188,6 +1189,7 @@
     var card = document.createElement("div");
     card.style.cssText =
       "background:#fff;border-radius:16px;width:360px;max-width:90vw;" +
+      "max-height:calc(100vh - 32px);box-sizing:border-box;overflow:auto;" +
       "box-shadow:0 8px 32px rgba(0,0,0,0.3);padding:24px;position:relative;";
 
     // 关闭按钮
@@ -1206,55 +1208,54 @@
       "font-size:18px;font-weight:bold;color:#333;margin-bottom:8px;text-align:center;";
     titleEl.textContent = "⚠️ " + title;
 
-    // 说明
     var desc = document.createElement("div");
     desc.style.cssText =
-      "font-size:13px;color:#666;margin-bottom:20px;text-align:center;line-height:1.6;";
-    desc.textContent =
-      "请下载页面源代码并提交到 GitHub Issue，帮助作者适配此页面";
+      "font-size:13px;color:#444;margin-bottom:8px;line-height:1.6;";
+    desc.textContent = "請在 GitHub Issue 手動填寫以下資訊。";
 
-    // 按钮容器
-    var btns = document.createElement("div");
-    btns.style.cssText = "display:flex;gap:10px;";
-
-    // 下载按钮
-    var downloadBtn = document.createElement("button");
-    downloadBtn.textContent = "📥 下载页面源代码";
-    downloadBtn.style.cssText =
-      "flex:1;padding:12px;background:linear-gradient(135deg,#0ea5e9 0%,#10b981 100%);" +
-      "color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;";
-    downloadBtn.addEventListener("click", function () {
-      var html = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-      var blob = new Blob([html], { type: "text/html;charset=UTF-8" });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = "unipus-page-source-" + Date.now() + ".html";
-      a.click();
-      URL.revokeObjectURL(url);
-      addLog("✅ 页面源代码已下载");
+    var checklist = document.createElement("ul");
+    checklist.style.cssText =
+      "font-size:13px;color:#444;line-height:1.6;margin:0 0 12px;padding-left:20px;";
+    [
+      `指令碼版本（目前為 ${SCRIPT_VERSION}）`,
+      "瀏覽器名稱與版本、使用者指令碼管理器名稱與版本",
+      "課程名稱",
+      "手動重現步驟",
+      "預期結果與實際結果",
+      "選填截圖，請先遮蔽姓名、學號、帳號資訊及網址參數",
+    ].forEach(function (field) {
+      var item = document.createElement("li");
+      item.textContent = field;
+      checklist.appendChild(item);
     });
+
+    var privacyNotice = document.createElement("p");
+    privacyNotice.style.cssText =
+      "font-size:13px;color:#444;line-height:1.6;margin:0 0 16px;";
+    privacyNotice.textContent =
+      "請勿上傳完整網頁原始碼、登入驗證資訊（例如密碼、Cookie 或權杖）或完整網址。";
 
     // Issue 按钮
     var issueBtn = document.createElement("button");
+    issueBtn.type = "button";
     issueBtn.textContent = "🐛 提交 Issue";
     issueBtn.style.cssText =
-      "flex:1;padding:12px;background:#333;color:#fff;border:none;" +
+      "width:100%;padding:12px;background:#333;color:#fff;border:none;" +
       "border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;";
     issueBtn.addEventListener("click", function () {
       window.open(
         "https://github.com/uxudjs/UnipusAIAutoPlayer/issues/new",
         "_blank",
+        "noopener,noreferrer",
       );
     });
-
-    btns.appendChild(downloadBtn);
-    btns.appendChild(issueBtn);
 
     card.appendChild(closeBtn);
     card.appendChild(titleEl);
     card.appendChild(desc);
-    card.appendChild(btns);
+    card.appendChild(checklist);
+    card.appendChild(privacyNotice);
+    card.appendChild(issueBtn);
     overlay.appendChild(card);
 
     // 点击遮罩关闭
@@ -1346,7 +1347,7 @@
       "font-size:18px;font-weight:bold;color:#fff;margin-bottom:8px;text-align:center;",
     );
     title.innerHTML =
-      '📚 U校园AI自动刷时长工具 <span style="font-size:12px;opacity:0.7;">v5.2.15</span>';
+      `📚 U校园AI自动刷时长工具 <span style="font-size:12px;opacity:0.7;">v${SCRIPT_VERSION}</span>`;
 
     let authorInfo = mkDiv(
       "display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;padding-bottom:2px;",

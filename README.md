@@ -52,7 +52,9 @@ U校园AI自动刷时长工具
 ### 常见问题
 
 - **没有悬浮球或配置面板** - 先检查Tampermonkey是否提示「请启用允许用户脚本」，确认脚本已启用并允许访问课程页面，然后刷新页面；控制面板需要点击右下角的悬浮球打开。
-- **目录未识别** - 进入具体课程学习页面，展开课程目录后点击控制面板中的「🔄」重试；目录可能位于左侧或右侧。仍失败时，点击「🛠️ 反馈」下载页面源代码，并附上课程名称、页面地址及脚本版本提交Issue。
+- **目录未识别** - 进入具体课程学习页面，展开课程目录后点击控制面板中的「🔄」重试；目录可能位于左侧或右侧。仍失败时，点击「🛠️ 反馈」，按清单手动填写 GitHub Issue。
+
+  请提供脚本版本、浏览器名称和版本、用户脚本管理器名称和版本、课程名称、手动复现步骤，以及预期结果与实际结果。截图为选填，附图前请遮盖姓名、学号、账号信息和网址参数。请勿上传完整网页源代码、登录验证信息（如密码、Cookie 或令牌）或完整网址。
 - **在首页看不到入口** - 脚本入口位于`ucontent.unipus.cn`课程学习页面，`ipub.unipus.cn`用于课件内的目录与视频倍速同步；`uai.unipus.cn`首页不显示悬浮球。
 - **部分课件视频无法自动播放** - 已运行脚本的跨域课件可同步视频倍速，但自动播放与等待结束仍取决于脚本能否访问播放器；可先手动播放视频确认倍速是否生效。
 
@@ -60,7 +62,7 @@ U校园AI自动刷时长工具
 
 - ✅ U校园平台 (ucontent.unipus.cn)
 - ✅ 新视野大学英语系列课程
-- ✅ 使用已适配目录结构的课程，其他课程可提交页面源代码请求适配
+- ✅ 使用已适配目录结构的课程，其他课程可按上述反馈指引提出兼容性问题
 
 ---
 
@@ -108,7 +110,9 @@ U校園AI自動刷時長工具
 ### 常見問題
 
 - **沒有懸浮球或設定面板** - 先檢查Tampermonkey是否提示「請啟用允許使用者指令碼」，確認指令碼已啟用並允許存取課程頁面，再重新整理頁面；控制面板需要點選右下角的懸浮球開啟。
-- **目錄未識別** - 進入具體課程學習頁面，展開課程目錄後點選控制面板中的「🔄」重試；目錄可能位於左側或右側。仍失敗時，點選「🛠️ 反馈」下載頁面原始碼，並附上課程名稱、頁面網址及指令碼版本提交Issue。
+- **目錄未識別** - 進入具體課程學習頁面，展開課程目錄後點選控制面板中的「🔄」重試；目錄可能位於左側或右側。仍失敗時，點選「🛠️ 反馈」，依清單手動填寫 GitHub Issue。
+
+  請提供指令碼版本、瀏覽器名稱與版本、使用者指令碼管理器名稱與版本、課程名稱、手動重現步驟，以及預期結果與實際結果。截圖為選填，附圖前請遮蔽姓名、學號、帳號資訊及網址參數。請勿上傳完整網頁原始碼、登入驗證資訊（例如密碼、Cookie 或權杖）或完整網址。
 - **在首頁看不到入口** - 指令碼入口位於`ucontent.unipus.cn`課程學習頁面，`ipub.unipus.cn`用於課件內的目錄與影片倍速同步；`uai.unipus.cn`首頁不顯示懸浮球。
 - **部分課件影片無法自動播放** - 已執行指令碼的跨來源課件可同步影片倍速，但自動播放與等待結束仍取決於指令碼能否存取播放器；可先手動播放影片確認倍速是否生效。
 
@@ -116,7 +120,7 @@ U校園AI自動刷時長工具
 
 - ✅ U校園平台 (ucontent.unipus.cn)
 - ✅ 新視野大學英語系列課程
-- ✅ 使用已適配目錄結構的課程，其他課程可提交頁面原始碼請求適配
+- ✅ 使用已適配目錄結構的課程，其他課程可依上述回報指引提出相容性問題
 
 ---
 
@@ -164,7 +168,9 @@ To play videos, enable "🎬 启用视频播放" and choose "🎞️ 视频倍�
 ### Troubleshooting
 
 - **No floating ball or control panel** - Check whether Tampermonkey asks you to enable "Allow User Scripts", confirm the script is enabled and has access to the course page, then reload. Click the floating ball in the bottom right corner to open the control panel.
-- **Directory not detected** - Open a course learning page, expand its directory, then click "🔄" in the control panel to retry. The directory may be on either side. If detection still fails, click "🛠️ 反馈" to download the page source and submit an Issue with the course name, page URL, and script version.
+- **Directory not detected** - Open a course learning page, expand its directory, then click "🔄" in the control panel to retry. The directory may be on either side. If detection still fails, click "🛠️ 反馈" and use the checklist to fill in a GitHub Issue by hand.
+
+  Include the script version, browser name and version, userscript manager name and version, course name, steps to reproduce the problem manually, and expected and actual results. Screenshots are optional. Before attaching one, obscure names, student IDs, account information, and URL parameters. Do not upload full page source, authentication details such as passwords, cookies, or tokens, or full URLs.
 - **No launcher on the homepage** - The launcher appears on `ucontent.unipus.cn` course learning pages. `ipub.unipus.cn` supports directory and video speed synchronization inside courseware; the `uai.unipus.cn` homepage has no floating ball.
 - **Some courseware videos do not play automatically** - Cross-origin courseware running the script can synchronize video speed, but automatic playback and end detection still depend on whether the script can access the player. Start the video manually to check whether the selected speed applies.
 
@@ -172,7 +178,7 @@ To play videos, enable "🎬 启用视频播放" and choose "🎞️ 视频倍�
 
 - ✅ UCampus Platform (ucontent.unipus.cn)
 - ✅ New Horizon College English Series
-- ✅ Courses with supported directory structures; submit page source to request support for other courses
+- ✅ Courses with supported directory structures. Use the reporting instructions above for compatibility issues with other courses.
 
 ---
 
