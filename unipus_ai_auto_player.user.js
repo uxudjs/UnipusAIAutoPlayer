@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         U校园AI自动刷时长工具
-// @version      5.2.16
+// @version      5.2.17
 // @description  新视野大学英语自动识别目录、自动翻页、分配课时,高效刷课工具
 // @author       uxudjs
 // @match        https://ucontent.unipus.cn/*
@@ -19,7 +19,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "5.2.16";
+  const SCRIPT_VERSION = "5.2.17";
   const IS_IFRAME = window.self !== window.top;
   const IS_IPUB = location.hostname.includes("ipub.unipus.cn");
   const IS_UCONTENT = location.hostname.includes("ucontent.unipus.cn");
@@ -554,6 +554,10 @@
   }
 
   if (IS_IFRAME || IS_IPUB) {
+    if (location.hostname === "ipub.unipus.cn" && document.body) {
+      createCourseFeedbackButton();
+    }
+
     function serializeMenuList(nodes) {
       return nodes.map((n, i) => {
         let isId = false;
@@ -1174,6 +1178,406 @@
   }
 
   // 回報視窗與 GitHub Issue 入口
+  function createRedactedPageHTML(source, feedbackState) {
+    const mask = "[REDACTED]";
+    const identityKey = /^(?:(?:user|student|account|login|member|person|profile|display|real|full|first|last|given|family|nick|preferred|learner)name|(?:user|student|account|login|member|person|profile|learner)(?:id|no|number|code|email|phone|mobile)|email(?:address)?|phone(?:number)?|mobile(?:number)?|tel(?:ephone)?|account|uid|sid|avatar(?:url)?|identitynumber|idcard|姓名|真實姓名|真实姓名|用戶名|用户名|使用者名稱|學號|学号|帳號|帳戶|账号|账户|信箱|郵箱|邮箱|手機號|手机号|電話|电话)$/;
+    const credentialKey = /^(?:password|passwd|pwd|passphrase|密碼|密码|(?:access|refresh|auth|authentication|bearer|id|api|session|csrf|xsrf)?token|(?:api|secret|session)key|authorization|cookie|setcookie|session(?:id)?|credentials?|secret|csrf|xsrf|sso|ticket|signature|authcode)$/;
+    const privateState = /^(?:(?:current|login|auth)?user|student|profile|auth|(?:init(?:ial(?:izer)?)?|hydration|bootstrap|(?:plugin)?frozen|frozenplugin|serialized|preloaded|redux|next|nuxt|apollo)(?:data|state|payload|config|props|snapshot|cache)?|(?:runtime|app|plugin)(?:state|payload|snapshot|cache)|plugins?|snapshot|payload|store|statecache)$/;
+    const normalizeKey = key => key.trim().toLowerCase().replace(/^data-/, "").replace(/[\s_.:[\]-]/g, "");
+    const isPrivateKey = key => identityKey.test(normalizeKey(key)) || credentialKey.test(normalizeKey(key));
+    const isPrivateLabel = label => normalizeKey(label) === "name" || isPrivateKey(label);
+    const isOpaqueState = key => privateState.test(normalizeKey(key));
+    const opaqueValue = /(?:^|[\s=:;,])(?:eyJ|W3s|WyJ|JTdi|JTdC)[\w+/_=-]{6,}|^[\w+/]{12,}={1,2}$|^(?![\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$)[\w+/_-]{32,}$/i;
+    const knownValue = /\b(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b|\bbearer[ \t]+[\w.~+/=-]+|\b1[3-9]\d{9}\b/gim;
+    const urlAttribute = /^(?:href|src|srcset|imagesrcset|srcdoc|action|formaction|ping|poster|background|manifest|archive|codebase|classid|longdesc|lowsrc|dynsrc|cite|usemap|itemid|attributionsrc|icon|profile|resource|about)$/;
+    const urlReference = /^(?:href|src|poster|cite|longdesc|itemid)$/;
+    const dataUrlAttribute = /^data-(?:.+[-_])?(?:href|src|srcset|srcdoc|url|uri|link|poster)$/;
+    const initializerAttribute = /^(?:[@:]|(?:data-)?hx-|x-(?:data|init|on|bind|effect)(?::|$)|v-(?:on|bind|html|model)(?::|$)|(?:data-)?ng-(?:init|include|controller|click)$)/;
+    const courseQuery = /^(?:course|courseware|book|unit|section|chapter|lesson|activity|task|resource|page|part|tab)(?:id|no|index)?$|^lang$/i;
+    const removedTags = /^(?:script|link|base|noscript|noembed|noframes|xmp|plaintext|param|object|embed|applet|portal|fencedframe|frame|animate|animatecolor|animatemotion|animatetransform|set|discard)$/;
+    const controls = /^(?:input|textarea|select|option|button)$/;
+    const profileKey = /^(?:user|student|account|profile|learner)(?:profile|info|details|card)?$/;
+    const cssResource = /(?:url|(?:-webkit-)?image-set|image|src|expression|paint|attr)\s*\(|[\\@<>]|\/\*/i;
+    const privatePath = /^(?:users?|accounts?|students?|members?|login|sign[-_]?in|auth|oauth\d?|sso|profiles?|sessions?|credentials?|passwords?|tokens?|reset)(?:[-_.]|$)/i;
+    const privateIdentifier = /(?:^|[^\p{L}\p{N}])(?:user|student|account|login|profile|session|access|refresh)[-_.:]?(?:id|name|email|token|no)[-_.:][\p{L}\p{N}._-]+/iu;
+
+    function decode(value) {
+      // Inspect nested URL encoding and common entity layers without parsing markup.
+      const entities = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", colon: ":", equals: "=" };
+      for (let round = 0; round < 4; round++) {
+        const decoded = value.replace(/(?:%[\da-f]{2})+/gi, part => {
+          try { return decodeURIComponent(part); } catch { return part; }
+        }).replace(/&(?:#(x[\da-f]+|\d+);?|(amp|quot|apos|lt|gt|colon|equals);)/gi, (entity, numeric, name) => {
+          if (name) return entities[name.toLowerCase()];
+          const point = /^x/i.test(numeric) ? Number.parseInt(numeric.slice(1), 16) : Number(numeric);
+          return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : entity;
+        });
+        if (value === decoded) break;
+        value = decoded;
+      }
+      return value;
+    }
+
+    function redactKnown(value) {
+      const assignments = /(?:^|[^\p{L}\p{N}_-])["']?([\p{L}\p{N}_.-]+)["']?\s*[:=：]\s*/gu;
+      let offset = 0;
+      let result = "";
+      for (const match of value.matchAll(assignments)) {
+        if (match.index < offset || (!isPrivateLabel(match[1]) && !isOpaqueState(match[1]))) continue;
+        const start = match.index + match[0].length;
+        const entry = /^(?:"[^"]*"|'[^']*'|[^\n\r?&#;,<>]+)/.exec(value.slice(start));
+        if (!entry) continue;
+        result += value.slice(offset, start) + mask;
+        offset = start + entry[0].length;
+      }
+      return (result + value.slice(offset)).replace(knownValue, mask);
+    }
+
+    function safeIdentifier(value) {
+      return /^[\p{L}\p{N}._~-]{1,80}$/u.test(value) && !opaqueValue.test(value) &&
+        !isPrivateKey(value) && !privatePath.test(value) && !privateIdentifier.test(value) && redactKnown(value) === value;
+    }
+
+    function safeURL(value, base) {
+      if (!value.trim() || /[\u0000-\u0020]/.test(value.trim())) return "";
+      const inspected = decode(value);
+      if (/^#[\p{L}\p{N}._~-]+$/u.test(inspected) && safeIdentifier(inspected.slice(1))) return inspected;
+      try {
+        const url = new URL(value, base);
+        if (!/^https?:$/.test(url.protocol) || url.username || url.password ||
+            (url.origin !== new URL(base).origin &&
+              !/^https:\/\/(?:ucontent|ipub|uai)\.unipus\.cn$/.test(url.origin))) return "";
+        const path = url.pathname.split("/").map(decode);
+        if (path.some(part => part && !safeIdentifier(part))) return "";
+        // Keep known course selectors out of the executable URL attributes.
+        const query = new URLSearchParams();
+        for (const [key, entry] of url.searchParams) {
+          if (courseQuery.test(key) && safeIdentifier(entry)) query.append(key, entry);
+        }
+        const fragment = decode(url.hash.slice(1));
+        url.search = query.toString();
+        url.hash = safeIdentifier(fragment) ? fragment : "";
+        return url.href;
+      } catch {
+        return "";
+      }
+    }
+
+    function cleanText(value, base) {
+      const inspected = decode(value);
+      if (/^\s*(?:https?:\/\/|\/\/|\.{0,2}\/)[^\s]+\s*$/i.test(value)) return safeURL(value.trim(), base) || mask;
+      if (opaqueValue.test(inspected.trim()) || privateIdentifier.test(inspected) ||
+          /^(?:data|blob|javascript|file|mailto|tel):/i.test(inspected.trim())) return mask;
+      if (inspected !== value && (redactKnown(inspected) !== inspected ||
+          /[?&#][\w.-]+=|(?:https?|data|blob|javascript|file|mailto|tel):|^[\s]*[{[]/i.test(inspected))) {
+        return mask;
+      }
+      return redactKnown(value).replace(/https?:\/\/[^\s"'<>]+/gi, url => safeURL(url, base) || mask);
+    }
+
+    function cleanData(value, base) {
+      const decoded = decode(value);
+      if (!/^\s*(?:\{|\[\s*["[{]|\[\s*[\d-])/.test(decoded) || /^\s*\[[\p{L} ]+\]\s*$/u.test(decoded)) {
+        return cleanText(value, base);
+      }
+      try {
+        function scrub(entry, depth) {
+          if (depth > 20) return mask;
+          if (typeof entry === "string") {
+            const inspected = decode(entry);
+            if (/^\s*[{[]/.test(inspected)) {
+              try { return JSON.stringify(scrub(JSON.parse(inspected), depth + 1)); } catch { return mask; }
+            }
+            if (/^(?:https?:\/\/|\/\/|\.{0,2}\/|#)|[?&][\w.%+-]+=/i.test(inspected)) return safeURL(entry, base) || mask;
+            return cleanText(entry, base);
+          }
+          if (Array.isArray(entry)) return entry.map(item => scrub(item, depth + 1));
+          if (entry && typeof entry === "object") {
+            return Object.fromEntries(Object.entries(entry)
+              .filter(([key]) => cleanText(key, base) === key && decode(key) === key)
+              .map(([key, item]) => [key,
+                isPrivateLabel(key) || isOpaqueState(key) ? mask : scrub(item, depth + 1)]));
+          }
+          return entry;
+        }
+        return JSON.stringify(scrub(JSON.parse(/^\s*[{[]/.test(value) ? value : decoded), 0));
+      } catch {
+        return mask;
+      }
+    }
+
+    function cleanDeclarations(style, base) {
+      if (!style) return "";
+      return Array.from(style).flatMap(property => {
+        const value = style.getPropertyValue(property).trim();
+        if (cssResource.test(value) || isPrivateKey(property) || isOpaqueState(property) ||
+            cleanText(value, base) !== value) return [];
+        return [property + ":" + value + (style.getPropertyPriority(property) ? " !important" : "") + ";"];
+      }).join("");
+    }
+
+    function cleanStyleSheet(text, base) {
+      try {
+        // A constructed stylesheet is never attached, and replaceSync ignores @import.
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(text);
+        function cleanRules(rules) {
+          return Array.from(rules, rule => {
+            if (rule.type === CSSRule.STYLE_RULE) {
+              const selector = rule.selectorText;
+              const declarations = cleanDeclarations(rule.style, base);
+              if (!declarations || cssResource.test(selector) || cleanText(selector, base) !== selector ||
+                  [...selector.matchAll(/\[\s*([-\w]+)\s*[*~^$|]?=/g)].some(([, key]) => isPrivateKey(key) || isOpaqueState(key))) {
+                return "";
+              }
+              return selector + "{" + declarations + "}";
+            }
+            if ([CSSRule.MEDIA_RULE, CSSRule.SUPPORTS_RULE].includes(rule.type) &&
+                !cssResource.test(rule.conditionText) && cleanText(rule.conditionText, base) === rule.conditionText) {
+              const rulesText = cleanRules(rule.cssRules);
+              return rulesText ? (rule.type === CSSRule.MEDIA_RULE ? "@media " : "@supports ") +
+                rule.conditionText + "{" + rulesText + "}" : "";
+            }
+            return "";
+          }).join("\n");
+        }
+        return cleanRules(sheet.cssRules);
+      } catch {
+        return "";
+      }
+    }
+
+    function copyAttributes(from, to) {
+      for (const attr of from.attributes) to.setAttributeNode(attr.cloneNode());
+    }
+
+    function snapshot(doc, depth, documentKey, parentBase) {
+      // The imported tree has no browsing context. Only the sanitized tree is serialized.
+      const copy = doc.implementation.createHTMLDocument("");
+      copy.replaceChild(copy.importNode(doc.documentElement, true), copy.documentElement);
+      const frames = Array.from(doc.querySelectorAll("iframe"));
+      const sourceFrames = new Map(Array.from(copy.querySelectorAll("iframe"), (frame, index) => [frame, frames[index]]));
+      copy.querySelectorAll("#unipus-feedback-overlay,#unipus-course-feedback,#unipus-ball,#unipus-panel,#unipus-log").forEach(node => node.remove());
+      const base = parentBase && /^about:(?:blank|srcdoc)$/.test(doc.URL) ? parentBase : doc.URL;
+      const privateFields = new WeakSet();
+      const profiles = new WeakSet();
+      const profileText = new WeakSet();
+      const frameCounts = { embedded: 0, inaccessible: 0, unavailable: 0 };
+      const markers = [
+        ["slider", ".pc-slider-menu-container,.pc-slier-menu-container,.pc-slider-content-menu,#part-menu-view,.pc-slider-menu-unit,.pc-slider-menu-section,.pc-slider-menu-node"],
+        ["tree/menu", ".ant-tree,.ant-menu,.menuRightTabContent,[role=tree],[role=treeitem],[role=menu],[role=menuitem]"],
+        ["u3menu", "ul.menu--u3menu-3Xu4h,li.group.courseware"],
+      ];
+      const directory = markers.map(([name, selector]) => name + "=" + doc.querySelectorAll(selector).length).join(", ");
+
+      function framePlaceholder(frame, status) {
+        const section = copy.createElement("section");
+        copyAttributes(frame, section);
+        section.setAttribute("data-unipus-frame", status);
+        if (status !== "embedded") {
+          section.textContent = status === "inaccessible" ? "跨來源課件，請另存課件 HTML。" : "框架目前無法匯出。";
+        }
+        frame.replaceWith(section);
+        return section;
+      }
+
+      function sanitize(root, inheritedPrivate = false) {
+        for (const element of root.querySelectorAll("*")) {
+          if (element.getRootNode() !== root) continue;
+          const tag = element.localName.toLowerCase();
+          if (removedTags.test(tag) || (tag === "meta" && element.hasAttribute("http-equiv"))) {
+            element.remove();
+            continue;
+          }
+
+          const keys = [element.id, ...element.classList].map(normalizeKey);
+          const inProfile = profiles.has(element.parentElement) || keys.some(key => profileKey.test(key));
+          if (inProfile) profiles.add(element);
+          if (!element.children.length && keys.some(key => profileKey.test(key) && /(?:profile|info|details|card)$/.test(key) && key !== "profile")) {
+            profileText.add(element);
+          }
+          const previous = element.previousElementSibling;
+          const previousText = element.previousSibling?.nodeType === 3 && element.previousSibling.data.trim();
+          const previousLabel = previousText || (previous?.childElementCount === 0 ? previous.textContent : "");
+          const control = controls.test(tag);
+          const field = inheritedPrivate || privateFields.has(element.parentElement) ||
+            (element.hasAttribute("contenteditable") && element.getAttribute("contenteditable") !== "false") ||
+            tag === "textarea" || (control && (isPrivateLabel(element.getAttribute("name") || "") || element.type === "password")) ||
+            keys.some(key => (!key.startsWith("app") && /(?:state|payload|snapshot|cache)$/.test(key) && isOpaqueState(key)) ||
+              (key !== "account" && isPrivateKey(key)) || (inProfile && key === "name")) ||
+            ["itemprop", "aria-label"].some(name => {
+              const label = element.getAttribute(name) || "";
+              return isPrivateKey(label) || (inProfile && isPrivateLabel(label));
+            }) ||
+            (/^(?:span|dd|td|div|p|b|strong|small)$/.test(tag) && isPrivateLabel(previousLabel.replace(/[:：]\s*$/, "")));
+          if (field) privateFields.add(element);
+
+          if (tag === "style") {
+            const css = field ? "" : cleanStyleSheet(element.textContent, base);
+            if (!css) {
+              element.remove();
+              continue;
+            }
+            element.textContent = documentKey ? '@scope ([data-unipus-document="' + documentKey +
+              '"]) to ([data-unipus-document]) {' + css + "}" : css;
+          }
+          if (tag === "iframe") element.replaceChildren();
+          if (control && tag !== "option") element.setAttribute("disabled", "");
+
+          for (const attribute of Array.from(element.attributes)) {
+            const name = attribute.localName.toLowerCase();
+            const value = attribute.value;
+            if (urlAttribute.test(name)) {
+              element.removeAttributeNode(attribute);
+              const ref = !field && urlReference.test(name) && safeURL(value, base);
+              if (ref) element.setAttribute("data-unipus-ref-" + name, ref);
+            } else if (name.startsWith("on") || initializerAttribute.test(attribute.name) ||
+                       /^data-unipus-(?:ref-|document|frame|diagnostics)/.test(name) || privateIdentifier.test(name) ||
+                       (attribute.prefix === "xml" && name === "base") ||
+                       /^(?:is|autofocus|contenteditable|shadowrootmode|shadowroot|allow|allowfullscreen|allowpaymentrequest|sandbox|autoplay|target|download|nonce|integrity)$/.test(name) ||
+                       (control && /^(?:checked|selected|data-(?:default-)?value)$/.test(name)) ||
+                       (tag === "input" && name === "value" && !/^(?:button|submit|reset)$/.test(element.type))) {
+              element.removeAttributeNode(attribute);
+            } else if (name === "style") {
+              const css = field ? "" : cleanDeclarations(element.style, base);
+              if (css) attribute.value = css;
+              else element.removeAttributeNode(attribute);
+            } else if (/^(?:fill|stroke|filter|mask|clip-path|cursor|marker(?:-start|-mid|-end)?)$/.test(name) &&
+                       cssResource.test(value)) {
+              element.removeAttributeNode(attribute);
+            } else if (isPrivateKey(name) || (name.startsWith("data-") &&
+                         (isOpaqueState(name) || (inProfile && normalizeKey(name) === "name") ||
+                           (field && !/^data-(?:course|unit|section|lesson|task|node|item)-id$/.test(name)))) ||
+                       (tag === "meta" && name === "content" && ["name", "property"].some(key => {
+                         const label = element.getAttribute(key) || "";
+                         return isPrivateLabel(label) || isOpaqueState(label) || /^(?:author|og:profile)/i.test(label);
+                       })) ||
+                       (field && /^(?:title|aria-label|aria-description|aria-valuetext|alt|label|placeholder|value)$/.test(name) && !isPrivateLabel(value))) {
+              attribute.value = mask;
+            } else if (dataUrlAttribute.test(name)) {
+              attribute.value = safeURL(value, base) || mask;
+            } else if (/^\s*(?:\{|%7b|\[|%5b)/i.test(value)) {
+              attribute.value = cleanData(value, base);
+            } else {
+              attribute.value = cleanText(value, base);
+            }
+          }
+          if (tag === "template" && element.content) sanitize(element.content, field);
+          if (tag === "iframe" && !sourceFrames.has(element)) framePlaceholder(element, "unavailable");
+        }
+
+        const walker = copy.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_PROCESSING_INSTRUCTION);
+        for (let node = walker.nextNode(); node;) {
+          const next = walker.nextNode();
+          if (node.nodeType !== Node.TEXT_NODE) {
+            node.remove();
+          } else if (node.data.trim() && node.parentElement?.localName !== "style") {
+            const label = /^(\s*([^:：\r\n]{1,40})[:：]\s*)\S[\s\S]*$/.exec(node.data);
+            if (label && isPrivateLabel(label[2])) {
+              node.data = label[1] + mask;
+            } else if ((inheritedPrivate || privateFields.has(node.parentElement) || profileText.has(node.parentElement)) &&
+                       !isPrivateLabel(node.data)) {
+              node.data = mask;
+            } else {
+              node.data = /^\s*(?:\{|%7b|\[|%5b)/i.test(node.data) ? cleanData(node.data, base) : cleanText(node.data, base);
+            }
+          }
+          node = next;
+        }
+      }
+      sanitize(copy);
+
+      let frameNumber = 0;
+      for (const frame of copy.querySelectorAll("iframe")) {
+        const key = (documentKey || "frame") + "-" + ++frameNumber;
+        let status = "unavailable";
+        let exported;
+        const original = sourceFrames.get(frame);
+        try {
+          const child = original?.contentDocument;
+          if (original?.contentWindow && !child) {
+            status = "inaccessible";
+          } else if (child?.contentType === "text/html" && child.body && depth < 12 &&
+                     (child.URL !== "about:blank" || !original.getAttribute("src") || child.body.childNodes.length)) {
+            exported = snapshot(child, depth + 1, key, base);
+            status = "embedded";
+          }
+        } catch {
+          status = "unavailable";
+        }
+        const section = framePlaceholder(frame, status);
+        if (exported) {
+          // Inline the snapshot so nested frames remain readable without opening another document.
+          const root = copy.createElement("div");
+          const body = copy.createElement("div");
+          const head = copy.createElement("template");
+          copyAttributes(exported.documentElement, root);
+          copyAttributes(exported.body, body);
+          root.setAttribute("data-unipus-document", key);
+          head.setAttribute("data-unipus-frame-head", "");
+          if (exported.title) root.setAttribute("data-unipus-document-title", exported.title);
+          for (const style of exported.head.querySelectorAll("style")) root.append(style);
+          while (exported.head.firstChild) head.content.append(exported.head.firstChild);
+          while (exported.body.firstChild) body.append(exported.body.firstChild);
+          root.append(head, body);
+          section.style.overflow = "auto";
+          section.append(root);
+        }
+        frameCounts[status]++;
+      }
+
+      if (!depth) {
+        const charset = copy.createElement("meta");
+        charset.setAttribute("charset", "utf-8");
+        const policy = copy.createElement("meta");
+        policy.httpEquiv = "Content-Security-Policy";
+        policy.content = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+        copy.head.prepend(charset, policy);
+      }
+
+      const diagnostics = copy.createElement("section");
+      if (!depth) diagnostics.id = "unipus-feedback-diagnostics";
+      diagnostics.setAttribute("data-unipus-diagnostics", "");
+      diagnostics.style.cssText = "all:revert;display:block;background:#f1f5f9;color:#172033;padding:12px;font:14px/1.5 sans-serif";
+      const heading = copy.createElement("h2");
+      heading.textContent = "U校園回饋診斷";
+      const report = copy.createElement("pre");
+      report.style.cssText = "white-space:pre-wrap";
+      const context = depth ? "same-origin-frame" : IS_IPUB
+        ? (IS_IFRAME ? "ipub-course-frame" : "ipub-course-tab")
+        : IS_IFRAME ? "frame" : IS_UCONTENT ? "ucontent-page" : "other-page";
+      report.textContent = [
+        "version=" + SCRIPT_VERSION,
+        "context=" + context + "; ready=" + doc.readyState,
+        "directory DOM: " + directory,
+        "frames: embedded=" + frameCounts.embedded + "; inaccessible=" + frameCounts.inaccessible +
+          "; unavailable=" + frameCounts.unavailable,
+        ...(depth ? [] : ["feedback=" + feedbackState]),
+      ].join("\n");
+      const notice = copy.createElement("p");
+      notice.textContent = (frameCounts.inaccessible ?
+        "跨來源框架僅保留位置。請在實際課件中使用「課件回饋」另存該頁。 " : "") +
+        "公開分享前，請檢查頁面及 HTML 原始碼中是否還有未辨識的個資或敏感課程文字。";
+      diagnostics.append(heading, report, notice);
+      copy.body?.append(diagnostics);
+      return copy;
+    }
+
+    return "<!DOCTYPE html>\n" + snapshot(source, 0, "").documentElement.outerHTML;
+  }
+
+  function createCourseFeedbackButton() {
+    if (document.getElementById("unipus-course-feedback")) return;
+    const button = document.createElement("button");
+    button.id = "unipus-course-feedback";
+    button.type = "button";
+    button.textContent = "課件回饋";
+    button.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:100000;padding:6px 10px;" +
+      "border:1px solid #596779;border-radius:6px;background:#fff;color:#172033;cursor:pointer;";
+    button.addEventListener("click", () => showFeedbackPopup("課件回饋"));
+    document.body.append(button);
+  }
+
   function showFeedbackPopup(title) {
     // 防重复：移除已有弹窗
     var existing = document.getElementById("unipus-feedback-overlay");
@@ -1233,7 +1637,37 @@
     privacyNotice.style.cssText =
       "font-size:13px;color:#444;line-height:1.6;margin:0 0 16px;";
     privacyNotice.textContent =
-      "請勿上傳完整網頁原始碼、登入驗證資訊（例如密碼、Cookie 或權杖）或完整網址。";
+      (IS_IPUB ? "這裡會匯出目前的課件畫面。請先展開發生問題的課程目錄或活動。" :
+        "請在實際學習畫面展開目錄再下載。若檔案顯示跨來源框架，請收起控制面板，再點課件左下角的「課件回饋」另存 HTML。") +
+      "公開上傳前，請檢查網頁及 HTML 原始碼，移除未辨識的個資、登入資訊或敏感課程文字。";
+
+    const downloadBtn = document.createElement("button");
+    downloadBtn.type = "button";
+    downloadBtn.textContent = "下載已遮罩的完整頁面 HTML";
+    downloadBtn.style.cssText =
+      "width:100%;padding:12px;margin-bottom:8px;background:#f1f5f9;color:#333;" +
+      "border:none;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;";
+    downloadBtn.addEventListener("click", function () {
+      try {
+        const reason = title === "目录识别失败" ? "directory-detection-failed" : "user-report";
+        // The course-frame branch returns before the main player's state is initialized.
+        const state = IS_IFRAME || IS_IPUB ? reason :
+          reason + "; player=" + (isRunning ? (isPaused ? "paused" : "running") : "idle") +
+          "; cached-menu-items=" + _menuListCache.length;
+        const html = createRedactedPageHTML(document, state);
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+        link.href = url;
+        link.download = IS_IPUB ? "unipus-course-feedback-redacted.html" : "unipus-feedback-redacted.html";
+        try {
+          link.click();
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+        }
+      } catch {
+        window.alert("無法產生已遮罩的 HTML。請重試。");
+      }
+    });
 
     // Issue 按钮
     var issueBtn = document.createElement("button");
@@ -1255,6 +1689,7 @@
     card.appendChild(desc);
     card.appendChild(checklist);
     card.appendChild(privacyNotice);
+    card.appendChild(downloadBtn);
     card.appendChild(issueBtn);
     overlay.appendChild(card);
 
