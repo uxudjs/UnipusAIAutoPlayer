@@ -9,9 +9,8 @@ const { chromium } = require(process.env.FEEDBACK_TEST_PLAYWRIGHT ??
   join(dirname(dirname(process.execPath)), "node_modules", "playwright"));
 const source = await readFile(new URL("../../unipus_ai_auto_player.user.js", import.meta.url), "utf8");
 const version = source.match(/@version\s+([\d.]+)/)[1];
-assert.equal(version, "5.2.17");
 assert.ok(source.includes("v${SCRIPT_VERSION}"));
-assert.match(source, /const SCRIPT_VERSION = "5\.2\.17";/);
+assert.equal(source.match(/const SCRIPT_VERSION = "([\d.]+)";/)?.[1], version);
 
 const shellOrigin = "https://ucontent.unipus.cn";
 const courseOrigin = "https://ipub.unipus.cn";

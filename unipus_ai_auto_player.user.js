@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         U校园AI自动刷时长工具
-// @version      5.2.17
+// @version      5.2.18
 // @description  新视野大学英语自动识别目录、自动翻页、分配课时,高效刷课工具
 // @author       uxudjs
 // @match        https://ucontent.unipus.cn/*
@@ -19,7 +19,7 @@
 (function () {
   "use strict";
 
-  const SCRIPT_VERSION = "5.2.17";
+  const SCRIPT_VERSION = "5.2.18";
   const IS_IFRAME = window.self !== window.top;
   const IS_IPUB = location.hostname.includes("ipub.unipus.cn");
   const IS_UCONTENT = location.hostname.includes("ucontent.unipus.cn");
@@ -284,6 +284,12 @@
         if (menuContainer) break;
       } catch (e) {}
     }
+    const treeMenuContainer = menuContainer
+      ? null
+      : doc.querySelector(
+          '[class^="i-tree-menu_tree-menu__"], [class*=" i-tree-menu_tree-menu__"]',
+        );
+    menuContainer ||= treeMenuContainer;
     if (!menuContainer) return [];
 
     const pushNode = (unitName, sectionName, microName, element) => {
@@ -466,9 +472,11 @@
     if (nodes.length > 0) return nodes;
 
     try {
-      const firstItem = doc.querySelector('li[role="menuitem"]');
+      const firstItem = (treeMenuContainer || doc).querySelector(
+        'li[role="menuitem"]',
+      );
       const menuRoot = firstItem ? firstItem.closest('ul[role="menu"]') : null;
-      if (menuRoot) {
+      if (menuRoot && (!treeMenuContainer || treeMenuContainer.contains(menuRoot))) {
         const seen = new Set();
         function traverseTree(ul, ancestors) {
           if (!ul || ul.nodeType !== 1) return;
